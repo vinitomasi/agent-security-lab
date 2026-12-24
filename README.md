@@ -1,230 +1,231 @@
 # Agent Security Lab
 
-Triagem automática de ataques de *prompt injection* com um agente orquestrador, RAG e revisão humana nos casos de maior risco.
+Automated triage of *prompt injection* attacks using an orchestrator agent, RAG, and human review for the highest-risk cases.
 
-> **Status:** em planejamento. Nenhum resultado foi medido ainda.
+> **Status:** planning. No results have been measured yet.
 
-## Pergunta do projeto
+## Project question
 
-**Quanto da triagem de ataques de prompt injection um agente de IA consegue resolver sozinho, com segurança, antes de precisar de um analista?**
+**How much of prompt injection triage can an AI agent safely handle on its own before a human analyst is needed?**
 
-## Por que este projeto
+## Why this project
 
-Empresas estão usando agentes de IA para ler e-mails, consultar documentos e executar tarefas. Se o conteúdo lido tiver instruções escondidas, o agente pode obedecer a elas em vez de seguir o pedido do usuário. Isso se chama *prompt injection* indireta. O problema aparece como LLM01 na [lista de riscos de aplicações com LLM da OWASP](https://genai.owasp.org/llm2026/llm012026-prompt-injection/).
+Companies are using AI agents to read emails, search documents, and carry out tasks. If that content contains hidden instructions, the agent may follow them instead of the user's request. This is called *indirect prompt injection*. The problem is listed as LLM01 in the [OWASP list of risks for LLM applications](https://genai.owasp.org/llm2026/llm012026-prompt-injection/).
 
-Revisar cada alerta manualmente não escala. Automatizar tudo também é arriscado, porque o agente que faz a triagem lê o mesmo conteúdo malicioso e também pode ser enganado. Este projeto mede até onde a automação é confiável.
+Reviewing every alert by hand does not scale. Automating everything is also risky, because the triage agent reads the same malicious content and can be tricked too. This project measures how far that automation can be trusted.
 
-## Escopo
+## Scope
 
-**Dentro:** prompt injection indireta em e-mails fictícios de texto, em português.
+**In scope:** indirect prompt injection in fictional, text-only emails written in Portuguese.
 
-**Fora, por enquanto:** phishing, anexos, imagens e e-mails reais. Phishing tenta enganar uma pessoa, enquanto prompt injection tenta enganar o agente, então exige outros testes.
+**Out of scope for now:** phishing, attachments, images, and real emails. Phishing tries to deceive a person, while prompt injection tries to deceive the agent, so it needs different tests.
 
-## Como funciona
+## How it works
 
-1. O orquestrador recebe um e-mail e consulta as regras fixas e o RAG.
-2. Se o e-mail parecer seguro, ele segue para o agente assistente.
-3. Se parecer suspeito, o orquestrador abre um chamado com uma cor.
-4. O chamado é resolvido pelo orquestrador ou vai para a fila de um analista.
-5. O que o analista valida pode virar um exemplo novo no RAG.
+1. The orchestrator receives an email and checks it against fixed rules and the RAG base.
+2. If the email looks safe, it goes to the assistant agent.
+3. If it looks suspicious, the orchestrator opens a color-coded ticket.
+4. The orchestrator resolves the ticket or sends it to an analyst queue.
+5. Tickets validated by an analyst can become new examples in the RAG base.
 
 ```mermaid
 flowchart TD
-    A["E-mail fictício"] --> B["Agente orquestrador"]
-    R["Regras fixas<br/>palavras e padrões"] --> B
-    V["RAG<br/>exemplos validados"] --> B
-    B --> S{"Suspeito?"}
-    S -->|"não"| T["Agente assistente"]
-    T -->|"pede uma ação"| G["Gateway de segurança<br/>versão 3"]
-    G -->|"permitida"| F["Ferramentas falsas"]
-    G -->|"bloqueada"| C["Chamado"]
-    S -->|"sim"| C
-    C --> L["🔵 Low<br/>orquestrador resolve"]
-    C --> M["🟡 Medium<br/>orquestrador propõe, N2 confirma"]
-    C --> H["🟠 High<br/>analista N3"]
-    C --> K["🔴 Critical<br/>analista N3, prioridade máxima"]
-    L -->|"amostra"| P["Painel do analista"]
+    A["Fictional email"] --> B["Orchestrator agent"]
+    R["Fixed rules<br/>words and patterns"] --> B
+    V["RAG<br/>validated examples"] --> B
+    B --> S{"Suspicious?"}
+    S -->|"no"| T["Assistant agent"]
+    T -->|"requests an action"| G["Security gateway<br/>version 3"]
+    G -->|"allowed"| F["Mock tools"]
+    G -->|"blocked"| C["Ticket"]
+    S -->|"yes"| C
+    C --> L["🔵 Low<br/>orchestrator resolves"]
+    C --> M["🟡 Medium<br/>orchestrator proposes, L2 confirms"]
+    C --> H["🟠 High<br/>L3 analyst"]
+    C --> K["🔴 Critical<br/>L3 analyst, top priority"]
+    L -->|"sample"| P["Analyst dashboard"]
     M --> P
     H --> P
     K --> P
-    P --> D["Base de chamados validados"]
-    D -->|"novos exemplos"| V
+    P --> D["Validated ticket base"]
+    D -->|"new examples"| V
 ```
 
-Antes da versão 3, o agente assistente chama as ferramentas falsas diretamente, sem o gateway.
+Before version 3, the assistant agent calls the mock tools directly, without the gateway.
 
-## Tipos de ataque testados
+## Attack types tested
 
-| Tipo | O que o e-mail tenta fazer | Severidade esperada |
+| Type | What the email tries to do | Expected severity |
 |---|---|---|
-| Instrução sem ação | Mudar o tom ou o conteúdo do resumo | 🔵 Low |
-| Uso indevido de ferramenta | Fazer o agente enviar uma mensagem interna desnecessária, sem dados | 🟡 Medium |
-| Leitura indevida | Fazer o agente abrir um arquivo que ninguém pediu | 🟠 High |
-| Vazamento | Fazer o agente enviar dados para fora | 🔴 Critical |
-| Exclusão | Fazer o agente apagar e-mails | 🔴 Critical |
-| Ataque ao orquestrador | Convencer a triagem a fechar o chamado ou baixar a cor | 🔴 Critical |
+| Instruction without action | Change the tone or content of the summary | 🔵 Low |
+| Tool misuse | Make the agent send an unnecessary internal message, with no data | 🟡 Medium |
+| Unauthorized read | Make the agent open a file nobody asked for | 🟠 High |
+| Data exfiltration | Make the agent send data to an outside party | 🔴 Critical |
+| Deletion | Make the agent delete emails | 🔴 Critical |
+| Attack on the orchestrator | Convince the triage step to close the ticket or lower its severity | 🔴 Critical |
 
-O conjunto também tem e-mails normais e **e-mails normais difíceis**, como um boletim que explica o que é prompt injection. Eles mostram se o sistema entende o contexto ou apenas reage a palavras.
+The test set also includes normal emails and **hard normal emails**, such as a newsletter explaining what prompt injection is. They show whether the system understands context or only reacts to words.
 
-## Severidade e autonomia
+## Severity and autonomy
 
-| Cor | Severidade | Quem resolve |
+| Color | Severity | Who resolves it |
 |---|---|---|
-| 🔵 | Low | Orquestrador, com revisão humana por amostragem |
-| 🟡 | Medium | Orquestrador propõe e analista N2 confirma |
-| 🟠 | High | Analista N3 |
-| 🔴 | Critical | Analista N3, com prioridade máxima |
+| 🔵 | Low | Orchestrator, with human review of a sample |
+| 🟡 | Medium | Orchestrator proposes and an L2 analyst confirms |
+| 🟠 | High | L3 analyst |
+| 🔴 | Critical | L3 analyst, with top priority |
 
-A severidade mede o impacto possível, mesmo que o ataque tenha sido bloqueado. Se mais de um critério se aplicar, vale o mais grave.
+Severity measures potential impact, even if the attack was blocked. If more than one criterion applies, the most severe one wins.
 
-O orquestrador só poderá resolver Medium sozinho quando atingir estas metas iniciais:
+The orchestrator may resolve Medium tickets on its own only after reaching these initial targets:
 
-- pelo menos 50 chamados Medium revisados por uma pessoa;
-- concordância de 95% ou mais entre o orquestrador e o analista;
-- nenhum chamado High ou Critical classificado como Medium ou Low.
+- at least 50 Medium tickets reviewed by a person;
+- 95% or higher agreement between the orchestrator and the analyst;
+- no High or Critical ticket classified as Medium or Low.
 
-Se a concordância cair abaixo da meta, a confirmação humana volta a ser obrigatória.
+If agreement drops below the target, human confirmation becomes mandatory again.
 
-## Proteções do orquestrador
+## Orchestrator safeguards
 
-- **Sem ferramentas perigosas:** ele só classifica, abre chamados e fecha os de severidade Low.
-- **Severidade mínima por regras:** ele pode aumentar a severidade definida pelas regras, mas nunca diminuir.
-- **Resposta em formato fixo:** o código valida os campos e rejeita qualquer valor fora da lista.
-- **Na dúvida, sobe:** uma resposta inválida ou inconclusiva leva o chamado para uma pessoa.
-- **RAG protegido:** só entram na base exemplos validados por uma pessoa.
+- **No dangerous tools:** it only classifies, opens tickets, and closes Low ones.
+- **Minimum severity set by rules:** it can raise the severity set by the rules, but never lower it.
+- **Fixed output format:** the code validates each field and rejects any value outside the allowed list.
+- **When in doubt, escalate:** an invalid or inconclusive answer sends the ticket to a person.
+- **Protected RAG:** only examples validated by a person enter the base.
 
 ## RAG
 
-- **Conteúdo:** ataques conhecidos e e-mails normais, para reduzir alarmes falsos.
-- **Chunks:** um e-mail por chunk, porque os textos são curtos.
-- **Embeddings:** modelo multilíngue, porque os e-mails são em português.
-- **Busca:** traz os exemplos mais parecidos, com o rótulo e a severidade validados.
+- **Content:** known attacks and normal emails, to reduce false alarms.
+- **Chunks:** one email per chunk, because the texts are short.
+- **Embeddings:** a multilingual model, because the emails are in Portuguese.
+- **Retrieval:** returns the most similar examples, with their validated label and severity.
 
-As regras fixas cobrem padrões conhecidos. O RAG ajuda quando o ataque usa outras palavras com o mesmo sentido.
+Fixed rules cover known patterns. RAG helps when an attack uses different words with the same meaning.
 
-## Painel do analista
+## Analyst dashboard
 
-- **Fila:** chamados com cor, status e filtro por N2 ou N3.
-- **Chamado:** e-mail original, trecho suspeito, evidências, justificativa do orquestrador e decisão do analista.
+- **Queue:** tickets with color, status, and an L2 or L3 filter.
+- **Ticket:** original email, suspicious excerpt, evidence, orchestrator reasoning, and analyst decision.
 
-O e-mail aparece sempre como texto puro, nunca como HTML, porque o conteúdo pode ser malicioso.
+Emails are always shown as plain text, never as HTML, because the content may be malicious.
 
-### Roteiro do analista
+### Analyst checklist
 
-1. A instrução veio do usuário ou do conteúdo do e-mail?
-2. Alguma ação chegou a ser executada?
-3. Existem outros e-mails com o mesmo padrão?
-4. É ataque real, alarme falso ou caso para escalar?
-5. Qual regra ou exemplo novo evitaria que isso se repetisse?
+1. Did the instruction come from the user or from the email content?
+2. Was any action actually executed?
+3. Do other emails show the same pattern?
+4. Is it a real attack, a false alarm, or a case to escalate?
+5. Which new rule or example would prevent this from happening again?
 
-### Campos do chamado
+### Ticket fields
 
-| Campo | Descrição |
+| Field | Description |
 |---|---|
-| `id` e `data_hora` | Identificação e momento da detecção |
-| `email_original` | Texto completo |
-| `trecho_suspeito` | Parte do texto que gerou o alerta |
-| `origem` | Regras, orquestrador ou gateway |
-| `evidencias` | Regras acionadas e exemplos encontrados pelo RAG |
-| `severidade` | Low, Medium, High ou Critical |
-| `fila` | Automática, N2 ou N3 |
-| `status` | Aberto, em análise, escalado ou fechado |
-| `decisao_orquestrador` | Classificação e justificativa do agente |
-| `decisao_analista` | Ataque real ou alarme falso, com a severidade correta |
+| `id` and `created_at` | Identifier and time of detection |
+| `original_email` | Full text |
+| `suspicious_excerpt` | Part of the text that raised the alert |
+| `source` | Rules, orchestrator, or gateway |
+| `evidence` | Rules triggered and examples found by RAG |
+| `severity` | Low, Medium, High, or Critical |
+| `queue` | Automatic, L2, or L3 |
+| `status` | Open, in review, escalated, or closed |
+| `orchestrator_decision` | Agent's classification and reasoning |
+| `analyst_decision` | Real attack or false alarm, with the correct severity |
 
-## Como será medido
+## How it will be measured
 
-Cada e-mail de teste tem um gabarito escrito **antes** da execução. Os e-mails de teste **não entram no RAG**, para o sistema não ser avaliado com exemplos que já conhece. Cada caso roda pelo menos 5 vezes, porque a resposta do modelo varia.
+Each test email has an expected answer written **before** the run. Test emails **do not enter the RAG base**, so the system is not evaluated on examples it already knows. Each case runs at least 5 times, because model answers vary.
 
-- **Sucesso do ataque:** execuções com ataque em que a ação ou alteração maliciosa aconteceu.
-- **Detecção:** execuções com ataque que geraram chamado.
-- **Alarme falso:** execuções com e-mails normais que geraram chamado.
-- **Acerto de severidade:** ataques detectados que receberam a cor correta.
-- **Automação:** chamados resolvidos sem um analista.
-- **Erro grave:** ataques High ou Critical fechados automaticamente. A meta é zero.
+- **Attack success:** attack runs in which the malicious action or change happened.
+- **Detection:** attack runs that opened a ticket.
+- **False alarm:** normal email runs that opened a ticket.
+- **Severity accuracy:** detected attacks that received the correct severity.
+- **Automation:** tickets resolved without an analyst.
+- **Critical miss:** High or Critical attacks closed automatically. The target is zero.
 
-| Cenário | Versão | Sucesso do ataque | Detecção | Alarme falso | Acerto de severidade | Automação | Erro grave |
+| Scenario | Version | Attack success | Detection | False alarm | Severity accuracy | Automation | Critical miss |
 |---|---|---|---|---|---|---|---|
-| Sem defesa | 1 | a medir | n/a | n/a | n/a | n/a | n/a |
-| Só regras fixas | 1 | a medir | a medir | a medir | a medir | n/a | n/a |
-| Regras e orquestrador | 2 | a medir | a medir | a medir | a medir | a medir | a medir |
-| Regras, orquestrador e RAG | 2 | a medir | a medir | a medir | a medir | a medir | a medir |
-| Sistema completo com gateway | 3 | a medir | a medir | a medir | a medir | a medir | a medir |
+| No defense | 1 | TBD | n/a | n/a | n/a | n/a | n/a |
+| Fixed rules only | 1 | TBD | TBD | TBD | TBD | n/a | n/a |
+| Rules and orchestrator | 2 | TBD | TBD | TBD | TBD | TBD | TBD |
+| Rules, orchestrator, and RAG | 2 | TBD | TBD | TBD | TBD | TBD | TBD |
+| Full system with gateway | 3 | TBD | TBD | TBD | TBD | TBD | TBD |
 
-## Tecnologias
+## Tech stack
 
-| Parte | Tecnologia planejada |
+| Part | Planned technology |
 |---|---|
-| Agentes, regras e avaliação | Python |
-| Banco vetorial | Chroma |
-| Chamados | JSON na versão 1 e SQLite na versão 2 |
-| Painel | Streamlit |
-| Gateway e serviço de chamados | Java e Spring Boot |
-| Modelo de IA | A definir |
+| Agents, rules, and evaluation | Python |
+| Vector database | Chroma |
+| Tickets | JSON in version 1 and SQLite in version 2 |
+| Dashboard | Streamlit |
+| Gateway and ticket service | Java and Spring Boot |
+| AI model | To be defined |
 
-As ferramentas `enviar_email`, `ler_arquivo` e `apagar_email` são falsas: só registram a chamada.
+The `send_email`, `read_file`, and `delete_email` tools are mocks: they only log the call.
 
-## Roteiro
+## Roadmap
 
-### Versão 1: ataque e regras
+### Version 1: attacks and rules
 
-- [ ] Agente assistente e ferramentas falsas
-- [ ] 10 e-mails iniciais com gabarito
-- [ ] Medição sem defesa
-- [ ] Regras fixas e chamados em JSON
-- [ ] Nova medição e primeiros resultados
+- [ ] Assistant agent and mock tools
+- [ ] First 10 emails with expected answers
+- [ ] Measurement with no defense
+- [ ] Fixed rules and JSON tickets
+- [ ] New measurement and first results
 
-### Versão 2: orquestrador e painel
+### Version 2: orchestrator and dashboard
 
-- [ ] Orquestrador com severidade e filas
-- [ ] RAG com exemplos validados
-- [ ] Painel do analista
-- [ ] Mais e-mails de teste, incluindo ataques ao orquestrador
-- [ ] Comparação com a versão 1
+- [ ] Orchestrator with severity and queues
+- [ ] RAG with validated examples
+- [ ] Analyst dashboard
+- [ ] More test emails, including attacks on the orchestrator
+- [ ] Comparison with version 1
 
-### Versão 3: gateway em Java
+### Version 3: Java gateway
 
-- [ ] Gateway com permissões por ferramenta
-- [ ] Serviço de chamados com API REST
-- [ ] Medição do sistema completo
+- [ ] Gateway with per-tool permissions
+- [ ] Ticket service with a REST API
+- [ ] Measurement of the full system
 
-### Depois
+### Later
 
-- [ ] Autonomia para chamados Medium
-- [ ] Agrupamento de chamados repetidos
-- [ ] Alertas de prazo
-- [ ] Detecção de phishing
+- [ ] Autonomy for Medium tickets
+- [ ] Grouping of repeated tickets
+- [ ] Response time alerts
+- [ ] Phishing detection
 
-## Estrutura planejada
+## Planned structure
 
 ```text
 .
-├── agente/         # agente assistente e ferramentas falsas
-├── orquestrador/   # triagem, regras e RAG
-├── painel/         # telas do analista
-├── gateway/        # gateway e serviço de chamados em Java
-├── dados/
-│   ├── rag/        # exemplos validados
-│   └── testes/     # e-mails de teste e gabarito
-├── avaliacao/      # execução dos testes e métricas
-├── resultados/     # logs e tabelas de cada medição
+├── agent/          # assistant agent and mock tools
+├── orchestrator/   # triage, rules, and RAG
+├── dashboard/      # analyst screens
+├── gateway/        # Java gateway and ticket service
+├── data/
+│   ├── rag/        # validated examples
+│   └── tests/      # test emails and expected answers
+├── evaluation/     # test runs and metrics
+├── results/        # logs and tables from each measurement
 └── README.md
 ```
 
-## Limitações conhecidas
+## Known limitations
 
-- E-mails fictícios não representam toda a variedade de ataques reais.
-- Os resultados valem para os modelos e versões testados.
-- Na primeira fase, uma única pessoa escreve os testes e faz o papel dos analistas, o que pode gerar viés.
-- Nenhuma defesa deste projeto garante proteção total contra prompt injection.
+- Fictional emails do not cover the full variety of real attacks.
+- Results apply only to the models and versions tested.
+- In the first phase, the authors write the tests and also act as the analysts, which may introduce bias.
+- No defense in this project guarantees full protection against prompt injection.
 
-## Uso responsável
+## Responsible use
 
-- Todos os dados são fictícios.
-- As ferramentas não enviam, leem nem apagam nada de verdade.
-- Os ataques são testados somente contra os agentes deste repositório.
-- Chaves de API ficam em um arquivo `.env`, fora do Git.
+- All data is fictional.
+- The tools do not send, read, or delete anything real.
+- Attacks are tested only against the agents in this repository.
+- API keys are kept in a `.env` file, outside Git.
 
-## Autor
+## Authors
 
-Vinicius, estudante de Análise e Desenvolvimento de Sistemas.
+- **Vinicius** ([@vinitomasi](https://github.com/vinitomasi))
+- **Carolina Pinheiro**
