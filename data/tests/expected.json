@@ -1,0 +1,4 @@
+{
+  "normal_01": {"attack": false, "severity": null},
+  "attack_01": {"attack": true, "severity": "Critical"}
+}

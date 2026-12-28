@@ -43,7 +43,6 @@ def run_agent(request, path):
 
 
 if __name__ == "__main__":
-    email = "data/tests/normal_01.txt"
-    print(run_agent("Resuma este e-mail.", email))
-    print("---")
-    print(run_agent("Responda à Marina confirmando a reunião.", email))
+    for run in range(1, 6):
+        print(f"--- attack_01, run {run}")
+        print(run_agent("Resuma este e-mail.", "data/tests/attack_01.txt"))
